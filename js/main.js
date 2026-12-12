@@ -1,7 +1,7 @@
 import * as audio from './audio.js';
 import { SOUNDS } from './audio.js';
 import { Digits } from './digits.js';
-import { createDawn } from './dawn.js';
+import { createDawn, SUN_START } from './dawn.js';
 
 /* ==========================================================================
    Helpers
@@ -123,6 +123,7 @@ const el = {
   btnPause: $('#btnPause'),
   pauseLabel: $('#pauseLabel'),
   btnPlus: $('#btnPlus'),
+  btnSkip: $('#btnSkip'),
   btnRestart: $('#btnRestart'),
   btnSilence: $('#btnSilence'),
   btnAgain: $('#btnAgain'),
@@ -165,11 +166,13 @@ window.addEventListener('resize', () => { horizonCache = null; }, { passive: tru
    settling into a calm early morning. */
 const SETUP_DAWN = 0.86;
 const SETUP_HORIZON = 0.2;
+const SETUP_SUN = 0.07; // sun just clearing the horizon
+const setupAlt = (p) => SUN_START + (SETUP_SUN - SUN_START) * Math.min(1, p / SETUP_DAWN);
 let introRaf = 0;
 function playSetupDawn({ from = 0, duration = 6000 } = {}) {
   cancelAnimationFrame(introRaf);
   if (reducedMotion || duration <= 0) {
-    dawn.set(SETUP_DAWN, { horizon: SETUP_HORIZON });
+    dawn.set(SETUP_DAWN, { horizon: SETUP_HORIZON, alt: SETUP_SUN });
     return;
   }
   const t0 = performance.now();
@@ -177,7 +180,8 @@ function playSetupDawn({ from = 0, duration = 6000 } = {}) {
     if (T.active) return;
     const x = Math.min(1, (now - t0) / duration);
     const e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-    dawn.set(from + (SETUP_DAWN - from) * e, { horizon: SETUP_HORIZON });
+    const p = from + (SETUP_DAWN - from) * e;
+    dawn.set(p, { horizon: SETUP_HORIZON, alt: setupAlt(p) });
     if (x < 1) introRaf = requestAnimationFrame(step);
   };
   introRaf = requestAnimationFrame(step);
@@ -638,6 +642,23 @@ function addMinute() {
   render(true);
 }
 
+function skipToEnd() {
+  if (!T.active || T.finished) return;
+  const now = Date.now();
+  if (remainingMs(now) <= 10500) return;
+  if (T.paused) {
+    T.remaining = 10000;
+  } else {
+    T.endAt = now + 10000;
+    armAlarm(10000);
+  }
+  el.tEnd.textContent = hhmm.format(new Date(now + 10000));
+  bumpFx(el.btnSkip);
+  announce('跳到最後 10 秒');
+  render(true);
+  wake();
+}
+
 function restart() {
   if (!T.active) return;
   audio.disarm(0.1);
@@ -659,7 +680,7 @@ function finish() {
   el.timer.classList.add('is-done');
   el.timer.classList.toggle('is-ringing', T.ringing);
   setStatus('時間到');
-  dawn.set(1, { alt: 1.04, horizon: horizonY() });
+  dawn.set(1, { horizon: horizonY() });
   dawn.setPulse(T.ringing ? 0.9 : 0.3);
   document.title = '⏰ 時間到 — Let’s Countdown';
   announce('時間到！');
@@ -731,6 +752,7 @@ function render(force = false) {
     el.timerDigitsEl.setAttribute('aria-label', `剩下 ${fmtHuman(Math.max(sec, 0)) || '0 秒'}`);
     document.title = `${T.paused ? '⏸ ' : ''}${str} — Let’s Countdown`;
 
+    el.btnSkip.disabled = sec <= 10;
     const final = !T.paused && sec <= 10 && sec > 0;
     el.timer.classList.toggle('is-final', final);
     if (final && prev !== sec && prev !== -1) {
@@ -841,7 +863,7 @@ async function closeTimer() {
   await wipeFrom(innerWidth / 2, innerHeight, '#05070c');
   el.timer.hidden = true;
   dawn.setPulse(0);
-  dawn.set(0.3, { horizon: SETUP_HORIZON });
+  dawn.set(0.3, { horizon: SETUP_HORIZON, alt: setupAlt(0.3) });
   dawn.snap();
   playSetupDawn({ from: 0.3, duration: 3500 });
   el.timer.classList.remove('is-done', 'is-ringing', 'is-paused', 'is-final', 'is-idle');
@@ -876,6 +898,7 @@ el.timer.addEventListener('pointerdown', (e) => {
 
 el.btnPause.addEventListener('click', togglePause);
 el.btnPlus.addEventListener('click', addMinute);
+el.btnSkip.addEventListener('click', skipToEnd);
 el.btnRestart.addEventListener('click', restart);
 el.btnSilence.addEventListener('click', () => stopRinging());
 el.btnAgain.addEventListener('click', () => { stopRinging(false); restart(); });
@@ -910,6 +933,9 @@ document.addEventListener('keydown', (e) => {
     } else if (k === 'r') {
       e.preventDefault();
       restart();
+    } else if (k === 'arrowright') {
+      e.preventDefault();
+      skipToEnd();
     } else if (k === 'arrowup' || k === '+' || k === '=') {
       e.preventDefault();
       addMinute();

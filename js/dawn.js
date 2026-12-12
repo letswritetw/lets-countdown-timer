@@ -128,14 +128,19 @@ const hex = (h) => {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
-// Night → blue hour → dawn → morning
+// Colours: night → blue hour → dawn → morning
 const STOPS = [
-  { p: 0.00, alt: -0.32, moon: 1.00, stars: 1.0, sky: '#03050c', hor: '#0a1222', glow: '#ff8a5c' },
-  { p: 0.40, alt: -0.20, moon: 0.70, stars: 0.6, sky: '#060a1a', hor: '#1f2244', glow: '#ff8f62' },
-  { p: 0.72, alt: -0.03, moon: 0.25, stars: 0.15, sky: '#0d1430', hor: '#5a3550', glow: '#ffa66e' },
-  { p: 0.90, alt: 0.10, moon: 0.05, stars: 0.0, sky: '#141d40', hor: '#8a4a52', glow: '#ffbf7a' },
-  { p: 1.00, alt: 0.17, moon: 0.00, stars: 0.0, sky: '#18234a', hor: '#a1584f', glow: '#ffd08a' },
+  { p: 0.00, sky: '#03050c', hor: '#0a1222', glow: '#ff8a5c' },
+  { p: 0.40, sky: '#060a1a', hor: '#1f2244', glow: '#ff8f62' },
+  { p: 0.72, sky: '#0d1430', hor: '#5a3550', glow: '#ffa66e' },
+  { p: 0.90, sky: '#141d40', hor: '#8a4a52', glow: '#ffbf7a' },
+  { p: 1.00, sky: '#18234a', hor: '#a1584f', glow: '#ffd08a' },
 ].map((s) => ({ ...s, sky: hex(s.sky), hor: hex(s.hor), glow: hex(s.glow) }));
+
+// Sun altitude, linear in time: hidden below the horizon at the start,
+// near the top of the screen exactly when time is up.
+export const SUN_START = -0.18;
+export const SUN_END = 1.04;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -146,14 +151,14 @@ function paletteAt(progress) {
   while (i < STOPS.length - 2 && p > STOPS[i + 1].p) i++;
   const a = STOPS[i], b = STOPS[i + 1];
   const t = (p - a.p) / (b.p - a.p);
-  const e = t * t * (3 - 2 * t);
   return {
-    alt: lerp(a.alt, b.alt, e),
-    moon: lerp(a.moon, b.moon, e),
-    stars: lerp(a.stars, b.stars, e),
-    sky: lerp3(a.sky, b.sky, e),
-    hor: lerp3(a.hor, b.hor, e),
-    glow: lerp3(a.glow, b.glow, e),
+    p,
+    alt: lerp(SUN_START, SUN_END, p),
+    moon: 1 - p,                              // fades steadily…
+    stars: Math.max(0, 1 - p / 0.65),
+    sky: lerp3(a.sky, b.sky, t),
+    hor: lerp3(a.hor, b.hor, t),
+    glow: lerp3(a.glow, b.glow, t),
   };
 }
 
@@ -225,7 +230,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     const asp = W / H;
     // moon sits up and to the left (closer to centre on narrow screens), drifting upward as it fades
     const mx = -Math.min(0.42 * asp, 0.62, 0.5 * asp - 0.1);
-    const my = 0.8 + (1 - cur.moon) * 0.06;
+    const my = lerp(0.8, cur.hy + 0.05, cur.p);   // …while it sinks toward the horizon
     gl.uniform2f(U.uRes, W, H);
     gl.uniform1f(U.uTime, clock);
     gl.uniform1f(U.uHY, cur.hy);
@@ -247,7 +252,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     acc += dt;
     clock += dt * speed;
     const k = 1 - Math.exp(-dt * 1.6);
-    for (const key of ['alt', 'moon', 'stars', 'hy']) cur[key] = lerp(cur[key], target[key], k);
+    for (const key of ['p', 'alt', 'moon', 'stars', 'hy']) cur[key] = lerp(cur[key], target[key], k);
     cur.sky = lerp3(cur.sky, target.sky, k);
     cur.hor = lerp3(cur.hor, target.hor, k);
     cur.glow = lerp3(cur.glow, target.glow, k);

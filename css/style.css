@@ -969,6 +969,7 @@ kbd {
 .ctl svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .ctl:hover { background: rgba(243, 238, 230, .1); }
 .ctl:active { transform: scale(.95); }
+.ctl:disabled { opacity: .35; cursor: default; pointer-events: none; }
 .ctl--main { background: var(--fg); color: #0b0c10; padding: 0 22px 0 16px; }
 .ctl--main:hover { background: #fff; }
 .ctl--ghost { color: var(--fg-2); }
@@ -1267,6 +1268,9 @@ kbd {
   .timer__total { display: none; }
   .ctl { height: 46px; padding: 0 14px 0 12px; font-size: 13px; }
   .ctl--ghost .ctl__label { display: none; }
+  #btnPlus .ctl__label, #btnRestart .ctl__label, .ctl__long { display: none; }
+  #btnPlus, #btnRestart { padding: 0 13px; }
+  .controls__group { gap: 4px; padding: 5px; }
   .ctl--ghost { padding: 0 13px; }
   .controls { gap: 8px; }
   .ruler__labels { font-size: 10.5px; }
