@@ -6,6 +6,16 @@
 
 ![Let's Countdown](og.jpg)
 
+## 畫面
+
+| 設定頁 | 倒數中 | 時間到 |
+| :---: | :---: | :---: |
+| ![設定頁：選擇時間與音效](screenshots/setup.jpg) | ![倒數中：月亮往右下沉，太陽從左下升起](screenshots/countdown.jpg) | ![時間到：太陽升到正上方](screenshots/done.jpg) |
+
+| 手機・設定頁 | 手機・倒數中 | 手機・時間到 |
+| :---: | :---: | :---: |
+| <img src="screenshots/mobile-setup.jpg" width="240" alt="手機設定頁"> | <img src="screenshots/mobile-countdown.jpg" width="240" alt="手機倒數中"> | <img src="screenshots/mobile-done.jpg" width="240" alt="手機時間到"> |
+
 ## 功能
 
 - **快速選擇時長**：5、10、15、20 分鐘，鍵盤按 `1`–`9` 也能選。
@@ -54,6 +64,7 @@ js/digits.js    數字滾動元件
 js/dawn.js      背景：月落日出
 sw.js           離線快取（network-first）
 bump-version.sh 更新版本號
+screenshots/     README 截圖
 ```
 
 本機預覽：
@@ -66,7 +77,7 @@ python3 -m http.server 8000
 
 ### 版本號
 
-所有 CSS、JS、圖示與 manifest 的網址都帶有 `?v=版本號`，Service Worker 的快取名稱（`lct-v版本號`）也跟著同一個號碼。每次修改後執行：
+所有 CSS、JS、圖示、manifest 與分享縮圖（og.jpg）的網址都帶有 `?v=版本號`，Service Worker 的快取名稱（`lct-v版本號`）也跟著同一個號碼。每次修改後執行：
 
 ```bash
 ./bump-version.sh
