@@ -130,8 +130,12 @@ svg { display: block; }
   border-radius: 8px;
 }
 .brand__mark { width: 30px; height: 30px; color: var(--fg); }
-.brand__mark circle { fill: var(--accent-2); transition: transform .8s var(--ease-out); transform-origin: 16px 17px; }
-.brand:hover .brand__mark circle { transform: translateY(3px); }
+.bm-sun { fill: var(--accent-2); stroke: var(--accent-2); animation: sun-rise 1.8s .35s var(--ease-out) both; transition: transform .8s var(--ease-out); }
+.bm-moon { animation: moon-fade 1.8s .35s var(--ease-out) both; transition: opacity .8s, transform .8s var(--ease-out); }
+@keyframes sun-rise { from { transform: translateY(10px); } }
+@keyframes moon-fade { from { opacity: 1; transform: none; } to { opacity: .3; transform: translate(-1px, -1.5px); } }
+.brand:hover .bm-sun { transform: translateY(-1.5px); }
+.brand:hover .bm-moon { opacity: .12; }
 .brand__name {
   font-family: var(--f-num);
   font-weight: 600;

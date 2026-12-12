@@ -1,6 +1,6 @@
 /* Offline support: network first (so updates land immediately),
    falling back to the cached copy when there is no connection. */
-const CACHE = 'lct-v2';
+const CACHE = 'lct-v3';
 const SHELL = [
   './',
   './index.html',
