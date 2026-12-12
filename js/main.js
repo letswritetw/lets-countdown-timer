@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=18';
-import { SOUNDS } from './audio.js?v=18';
-import { Digits } from './digits.js?v=18';
-import { createDawn, SUN_START } from './dawn.js?v=18';
+import * as audio from './audio.js?v=19';
+import { SOUNDS } from './audio.js?v=19';
+import { Digits } from './digits.js?v=19';
+import { createDawn, SUN_START } from './dawn.js?v=19';
 
 /* ==========================================================================
    Helpers

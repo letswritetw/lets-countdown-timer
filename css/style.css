@@ -908,8 +908,8 @@ kbd {
 .done__title {
   margin: 0;
   display: flex;
-  font-family: var(--f-serif);
-  font-weight: 900;
+  font-family: var(--f-brush);
+  font-weight: 400;
   font-size: min(25vw, 40vh);
   line-height: 1;
   letter-spacing: .04em;
