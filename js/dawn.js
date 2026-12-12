@@ -1,7 +1,8 @@
 /* ==========================================================================
    Dawn — the timer backdrop. As the countdown runs, night gives way to
-   morning: the moon fades out, the sky warms, and the sun rises over the
-   horizon. Time up = the sun is out.
+   morning. The moon and the sun share one half-circle arc over the sea:
+   the moon sets from the top centre down to the right, while the sun rises
+   from the left horizon up to the top centre. Time up = the sun is overhead.
    Rendered with WebGL at reduced resolution and ~30 fps; it only runs
    while the timer screen is open.
    ========================================================================== */
@@ -20,7 +21,7 @@ precision mediump float;
 uniform vec2  uRes;
 uniform float uTime;
 uniform float uHY;      // horizon height (0..1 from bottom)
-uniform float uSun;     // sun centre height
+uniform vec2  uSun;     // sun centre
 uniform float uMoon;    // moon visibility 0..1
 uniform float uStars;   // star visibility 0..1
 uniform vec2  uMoonPos;
@@ -78,11 +79,11 @@ void main() {
 
   // sun
   float R = 0.09 * clamp(asp * 1.6, 0.6, 1.0);
-  vec2 sp = vec2(0.0, uSun);
+  vec2 sp = uSun;
   float d = length(p - sp);
   float sdisc = smoothstep(R, R - 0.005, d);
   float halo = exp(-d * 2.4);
-  float rise = smoothstep(HY - R, HY + 0.25, uSun);     // 0 hidden → 1 up
+  float rise = smoothstep(HY - R, HY + 0.25, uSun.y);     // 0 hidden → 1 up
   vec3 sunCol = mix(uGlow, vec3(1.0, 0.97, 0.9), 0.35);
   sky += sunCol * sdisc * 0.62;
   sky += uGlow * halo * (0.15 + 0.3 * rise);
@@ -99,7 +100,8 @@ void main() {
   wave = max(wave, noise(vec2(p.x * 13.0 - t * 0.05, (HY - uv.y) * 220.0 / (0.25 + depth) - t * 1.3)) * 0.9);
   float glint = smoothstep(0.52, 0.95, wave);
   float w = 0.06 + depth * 0.22;
-  float rs = exp(-p.x * p.x / (w * w)) * glint * rise;
+  float rsx = p.x - uSun.x;
+  float rs = exp(-rsx * rsx / (w * w)) * glint * rise;
   float rmx = p.x - uMoonPos.x;
   float rm = exp(-rmx * rmx / (w * w * 0.4)) * glint * uMoon * 0.35;
   sea += uGlow * rs * 0.5 + moonCol * rm * 0.35;
@@ -109,7 +111,7 @@ void main() {
   vec3 col = mix(sea, sky, seam);
   float line = exp(-abs(uv.y - HY) * 260.0);
   float haze = exp(-abs(uv.y - HY) * 9.0);
-  col += uGlow * (line * (0.06 + 0.25 * rise) + haze * (0.04 + 0.12 * rise)) * (0.6 + 0.6 * exp(-abs(p.x) * 1.4));
+  col += uGlow * (line * (0.06 + 0.25 * rise) + haze * (0.04 + 0.12 * rise)) * (0.6 + 0.6 * exp(-abs(p.x - uSun.x) * 1.4));
 
   // vignette + dither
   vec2 vv = (uv - 0.5) * vec2(0.95, 1.15);
@@ -133,10 +135,11 @@ const STOPS = [
   { p: 1.00, sky: '#18234a', hor: '#a1584f', glow: '#ffd08a' },
 ].map((s) => ({ ...s, sky: hex(s.sky), hor: hex(s.hor), glow: hex(s.glow) }));
 
-// Sun altitude, linear in time: hidden below the horizon at the start,
-// near the top of the screen exactly when time is up.
+// Sun position along its quarter arc, linear in time: 0 = on the left
+// horizon, 1 = top centre. It starts just below the horizon so it is
+// hidden, and reaches the top exactly when time is up.
 export const SUN_START = -0.18;
-export const SUN_END = 1.04;
+export const SUN_END = 1;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -211,8 +214,8 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
   };
   window.addEventListener('resize', resize, { passive: true });
 
-  const target = { ...paletteAt(0), hy: 0.24 };
-  const cur = { ...paletteAt(0), hy: 0.24 };
+  const target = { ...paletteAt(0), hy: 0.24, arc: 1 };
+  const cur = { ...paletteAt(0), hy: 0.24, arc: 1 };
   let running = false;
   let raf = 0;
   let last = 0;
@@ -223,13 +226,19 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
   const draw = () => {
     const W = canvas.width, H = canvas.height;
     const asp = W / H;
-    // moon sits up and to the left (closer to centre on narrow screens), drifting upward as it fades
-    const mx = -Math.min(0.42 * asp, 0.62, 0.5 * asp - 0.1);
-    const my = lerp(0.8, cur.hy + 0.05, cur.p);   // …while it sinks toward the horizon
+    // One half-circle (an ellipse fitted to the screen) centred on the
+    // horizon. Sun: left horizon (angle π) → top (π/2). Moon: top (π/2) →
+    // just under the right horizon, so both move a little every second.
+    const hy = cur.hy;
+    const rx = Math.min(0.62, 0.5 * asp - 0.07);
+    const sa = Math.PI - (Math.PI / 2) * Math.min(1, cur.alt);
+    const ma = Math.PI / 2 - (Math.PI / 2 + 0.12) * cur.p;
+    const sx = rx * cur.arc * Math.cos(sa), sy = hy + (0.885 - hy) * Math.sin(sa);
+    const mx = rx * Math.cos(ma), my = hy + (0.8 - hy) * Math.sin(ma);
     gl.uniform2f(U.uRes, W, H);
     gl.uniform1f(U.uTime, clock);
     gl.uniform1f(U.uHY, cur.hy);
-    gl.uniform1f(U.uSun, cur.hy + cur.alt * (0.86 - cur.hy));
+    gl.uniform2f(U.uSun, sx, sy);
     gl.uniform1f(U.uMoon, cur.moon);
     gl.uniform1f(U.uStars, cur.stars);
     gl.uniform2f(U.uMoonPos, mx, my);
@@ -246,7 +255,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     acc += dt;
     clock += dt * speed;
     const k = 1 - Math.exp(-dt * 1.6);
-    for (const key of ['p', 'alt', 'moon', 'stars', 'hy']) cur[key] = lerp(cur[key], target[key], k);
+    for (const key of ['p', 'alt', 'moon', 'stars', 'hy', 'arc']) cur[key] = lerp(cur[key], target[key], k);
     cur.sky = lerp3(cur.sky, target.sky, k);
     cur.hor = lerp3(cur.hor, target.hor, k);
     cur.glow = lerp3(cur.glow, target.glow, k);
@@ -269,9 +278,11 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
       running = false;
       cancelAnimationFrame(raf);
     },
-    /** Ease toward the scene for this progress (0 → 1). */
-    set(progress, { horizon, alt } = {}) {
+    /** Ease toward the scene for this progress (0 → 1). `arc` scales the
+        sun's sideways travel (0 = straight up the middle). */
+    set(progress, { horizon, alt, arc = 1 } = {}) {
       Object.assign(target, paletteAt(progress));
+      target.arc = arc;
       if (horizon != null) target.hy = horizon;
       if (alt != null) target.alt = alt;
     },
