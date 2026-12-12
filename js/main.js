@@ -162,6 +162,28 @@ function horizonY() {
 }
 window.addEventListener('resize', () => { horizonCache = null; }, { passive: true });
 
+/* Setup screen: on arrival the moon slips away and the sun comes up,
+   settling into a calm early morning. */
+const SETUP_DAWN = 0.86;
+const SETUP_HORIZON = 0.2;
+let introRaf = 0;
+function playSetupDawn({ from = 0, duration = 6000 } = {}) {
+  cancelAnimationFrame(introRaf);
+  if (reducedMotion || duration <= 0) {
+    dawn.set(SETUP_DAWN, { horizon: SETUP_HORIZON });
+    return;
+  }
+  const t0 = performance.now();
+  const step = (now) => {
+    if (T.active) return;
+    const x = Math.min(1, (now - t0) / duration);
+    const e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    dawn.set(from + (SETUP_DAWN - from) * e, { horizon: SETUP_HORIZON });
+    if (x < 1) introRaf = requestAnimationFrame(step);
+  };
+  introRaf = requestAnimationFrame(step);
+}
+
 /* ==========================================================================
    Setup screen
    ========================================================================== */
@@ -776,10 +798,9 @@ async function openTimer() {
   el.app.hidden = true;
   el.timer.hidden = false;
   horizonCache = null;
+  cancelAnimationFrame(introRaf);
   dawn.set(0, { horizon: horizonY() });
   dawn.snap();
-  dawn.start();
-  document.documentElement.classList.add('is-timing');
   el.timer.classList.add('is-entering');
   cancelAnimationFrame(rafId);
   loop();
@@ -803,9 +824,10 @@ async function closeTimer() {
 
   await wipeFrom(innerWidth / 2, innerHeight, '#05070c');
   el.timer.hidden = true;
-  document.documentElement.classList.remove('is-timing');
   dawn.setPulse(0);
-  dawn.stop();
+  dawn.set(0.3, { horizon: SETUP_HORIZON });
+  dawn.snap();
+  playSetupDawn({ from: 0.3, duration: 3500 });
   el.timer.classList.remove('is-done', 'is-ringing', 'is-paused', 'is-final', 'is-idle');
   el.pauseLabel.textContent = '暫停';
   el.btnPause.setAttribute('aria-pressed', 'false');
@@ -949,6 +971,10 @@ renderPresets();
 renderSounds();
 updateSelection({ animate: false });
 updateClock();
+dawn.set(0, { horizon: SETUP_HORIZON });
+dawn.snap();
+dawn.start();
+playSetupDawn({ duration: 6500 });
 document.documentElement.classList.add('is-ready');
 // roll the hero digits in after the intro
 setTimeout(() => {

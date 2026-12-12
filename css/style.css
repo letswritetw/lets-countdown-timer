@@ -91,7 +91,7 @@ svg { display: block; }
   opacity: 0;
   transition: opacity .6s var(--ease-out);
 }
-.is-timing .dawn { opacity: 1; }
+.is-ready .dawn { opacity: 1; transition-duration: 1.4s; }
 
 .grain {
   position: fixed;
