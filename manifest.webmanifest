@@ -1,7 +1,7 @@
 {
-  "name": "Let's Countdown — 日落倒數計時器",
+  "name": "Let's Countdown — 倒數計時器",
   "short_name": "Countdown",
-  "description": "時間越少，太陽越低。全螢幕倒數計時器。",
+  "description": "全螢幕倒數計時器。",
   "lang": "zh-Hant-TW",
   "start_url": "./",
   "scope": "./",

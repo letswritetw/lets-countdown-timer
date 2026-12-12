@@ -1,8 +1,6 @@
-# Let’s Countdown — 日落倒數計時器
+# Let’s Countdown — 倒數計時器
 
-> 時間越少，太陽越低。
-
-一個把「時間流逝」變成一場日落的全螢幕倒數計時器。
+全螢幕倒數計時器：選好時間和音效，按下開始就進入全螢幕倒數。
 
 **線上版：** https://letswritetw.github.io/lets-countdown-timer/
 

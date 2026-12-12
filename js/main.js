@@ -827,7 +827,7 @@ async function closeTimer() {
   el.pauseLabel.textContent = '暫停';
   el.btnPause.setAttribute('aria-pressed', 'false');
   el.app.hidden = false;
-  document.title = 'Let’s Countdown — 日落倒數計時器';
+  document.title = 'Let’s Countdown — 倒數計時器';
   sky.set(0, setupScene());
   updateSelection({ animate: false });
   await wipeOut();
