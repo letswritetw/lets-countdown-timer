@@ -765,8 +765,6 @@ kbd {
   transition: opacity .8s var(--ease-out);
 }
 .timer.is-done::before { opacity: .55; }
-.timer.is-ringing::before { animation: alert 1s ease-out infinite; }
-@keyframes alert { 0% { opacity: 1; } 100% { opacity: .35; } }
 
 .timer__top {
   display: flex;

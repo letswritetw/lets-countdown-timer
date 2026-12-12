@@ -593,7 +593,6 @@ function startTimer(sec) {
   el.tStart.textContent = hhmm.format(new Date(T.startedAt));
   el.tEnd.textContent = hhmm.format(new Date(T.endAt));
   setStatus('進行中');
-  dawn.setPulse(0);
   render(true);
   lockWake();
   wake();
@@ -681,13 +680,12 @@ function finish() {
   el.timer.classList.toggle('is-ringing', T.ringing);
   setStatus('時間到');
   dawn.set(1, { horizon: horizonY() });
-  dawn.setPulse(T.ringing ? 0.9 : 0.3);
   document.title = '⏰ 時間到 — Let’s Countdown';
   announce('時間到！');
   if (navigator.vibrate) { try { navigator.vibrate([400, 160, 400, 160, 800]); } catch (_) {} }
   wake();
   clearTimeout(ringStopT);
-  ringStopT = setTimeout(() => { stopRinging(false); dawn.setPulse(0); }, 60000);
+  ringStopT = setTimeout(() => stopRinging(false), 60000);
   requestAnimationFrame(() => (T.ringing ? el.btnSilence : el.btnAgain).focus({ preventScroll: true }));
 }
 
@@ -716,7 +714,6 @@ function stopRinging(byUser = true) {
   audio.disarm(byUser ? 0.4 : 1.2);
   clearTimeout(ringStopT);
   el.timer.classList.remove('is-ringing');
-  dawn.setPulse(0);
   if (byUser) el.btnAgain.focus({ preventScroll: true });
 }
 
@@ -861,7 +858,6 @@ async function closeTimer() {
 
   await wipeFrom(innerWidth / 2, innerHeight, '#05070c');
   el.timer.hidden = true;
-  dawn.setPulse(0);
   dawn.set(0.3, { horizon: SETUP_HORIZON, alt: setupAlt(0.3) });
   dawn.snap();
   playSetupDawn({ from: 0.3, duration: 3500 });

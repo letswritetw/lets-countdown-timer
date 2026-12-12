@@ -23,7 +23,6 @@ uniform float uHY;      // horizon height (0..1 from bottom)
 uniform float uSun;     // sun centre height
 uniform float uMoon;    // moon visibility 0..1
 uniform float uStars;   // star visibility 0..1
-uniform float uFlash;
 uniform vec2  uMoonPos;
 uniform vec3  uSky;
 uniform vec3  uHor;
@@ -112,9 +111,6 @@ void main() {
   float haze = exp(-abs(uv.y - HY) * 9.0);
   col += uGlow * (line * (0.06 + 0.25 * rise) + haze * (0.04 + 0.12 * rise)) * (0.6 + 0.6 * exp(-abs(p.x) * 1.4));
 
-  // time-up pulse
-  col = mix(col, uGlow, clamp(uFlash, 0.0, 1.0) * 0.28);
-
   // vignette + dither
   vec2 vv = (uv - 0.5) * vec2(0.95, 1.15);
   col *= 1.0 - dot(vv, vv) * 0.9;
@@ -162,7 +158,7 @@ function paletteAt(progress) {
   };
 }
 
-const noop = { start() {}, stop() {}, set() {}, snap() {}, setPulse() {} };
+const noop = { start() {}, stop() {}, set() {}, snap() {} };
 
 export function createDawn(canvas, { reducedMotion = false } = {}) {
   const gl = canvas.getContext('webgl', {
@@ -199,7 +195,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
   const U = {};
-  for (const n of ['uRes', 'uTime', 'uHY', 'uSun', 'uMoon', 'uStars', 'uFlash', 'uMoonPos', 'uSky', 'uHor', 'uGlow']) {
+  for (const n of ['uRes', 'uTime', 'uHY', 'uSun', 'uMoon', 'uStars', 'uMoonPos', 'uSky', 'uHor', 'uGlow']) {
     U[n] = gl.getUniformLocation(prog, n);
   }
 
@@ -216,8 +212,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
   window.addEventListener('resize', resize, { passive: true });
 
   const target = { ...paletteAt(0), hy: 0.24 };
-  const cur = { ...paletteAt(0), hy: 0.24, flash: 0 };
-  let pulse = 0;
+  const cur = { ...paletteAt(0), hy: 0.24 };
   let running = false;
   let raf = 0;
   let last = 0;
@@ -237,7 +232,6 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     gl.uniform1f(U.uSun, cur.hy + cur.alt * (0.86 - cur.hy));
     gl.uniform1f(U.uMoon, cur.moon);
     gl.uniform1f(U.uStars, cur.stars);
-    gl.uniform1f(U.uFlash, cur.flash);
     gl.uniform2f(U.uMoonPos, mx, my);
     gl.uniform3fv(U.uSky, cur.sky);
     gl.uniform3fv(U.uHor, cur.hor);
@@ -256,9 +250,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     cur.sky = lerp3(cur.sky, target.sky, k);
     cur.hor = lerp3(cur.hor, target.hor, k);
     cur.glow = lerp3(cur.glow, target.glow, k);
-    const f = pulse ? Math.pow(1 - ((now / 1000) % 1), 3) * pulse : 0;
-    cur.flash = lerp(cur.flash, f, 1 - Math.exp(-dt * 14));
-    if (acc >= 1 / 32 || pulse) {
+    if (acc >= 1 / 32) {
       acc = 0;
       draw();
     }
@@ -289,7 +281,5 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
       resize();
       draw();
     },
-    /** Once-per-second glow pulse while the alarm rings (0 = off). */
-    setPulse(amount) { pulse = reducedMotion ? Math.min(amount, 0.3) : amount; },
   };
 }
