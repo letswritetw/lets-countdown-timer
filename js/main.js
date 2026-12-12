@@ -118,7 +118,6 @@ const el = {
   tEnd: $('#tEnd'),
   tPct: $('#tPct'),
   ruler: $('#ruler'),
-  overtime: $('#overtime'),
   done: $('#done'),
   timerDigitsEl: $('#timerDigits'),
   btnPause: $('#btnPause'),
@@ -654,10 +653,7 @@ function finish() {
   T.finishedAt = T.endAt;
   T.ringing = state.sound !== 'none';
 
-  // If the audio clock fell behind (e.g. the context was suspended),
-  // ring right now instead of late.
-  const lag = audio.armedIn();
-  if (lag == null || lag > 0.35) armAlarm(0);
+  if (T.ringing) ensureAlarm();
 
   el.timer.classList.remove('is-final', 'is-paused');
   el.timer.classList.add('is-done');
@@ -672,6 +668,25 @@ function finish() {
   clearTimeout(ringStopT);
   ringStopT = setTimeout(() => { stopRinging(false); dawn.setPulse(0); }, 60000);
   requestAnimationFrame(() => (T.ringing ? el.btnSilence : el.btnAgain).focus({ preventScroll: true }));
+}
+
+/* The alarm was pre-scheduled on the audio clock. Make sure it really
+   sounds: if the context is suspended or its clock is frozen, wake it up
+   and ring now; if that fails, ring through the <audio> fallback. */
+function ensureAlarm() {
+  const lag = audio.armedIn();
+  const scheduledOk = audio.isRunning() && lag != null && lag <= 0.35;
+  const go = () => {
+    const t1 = audio.clock();
+    setTimeout(() => {
+      if (T.ringing && audio.clock() - t1 < 0.25) audio.ringFallback(state.sound);
+    }, 700);
+  };
+  if (scheduledOk) { go(); return; }
+  audio.resume().then((ok) => {
+    if (!T.ringing) return;
+    if (ok) { armAlarm(0); go(); } else audio.ringFallback(state.sound);
+  });
 }
 
 function stopRinging(byUser = true) {
@@ -698,8 +713,6 @@ function render(force = false) {
   const now = Date.now();
 
   if (T.finished) {
-    const over = Math.floor((now - T.finishedAt) / 1000);
-    el.overtime.textContent = fmtClock(Math.max(0, over));
     el.ruler.style.setProperty('--p', '1');
     el.tPct.textContent = '100%';
     return;
@@ -790,6 +803,8 @@ async function openTimer() {
   enterFullscreen();
   audio.unlock();
   audio.stopPreview();
+  audio.primeFallback(state.sound);
+  audio.startKeepAlive();
 
   const r = el.startBtn.getBoundingClientRect();
   startTimer(state.selected);
@@ -815,6 +830,7 @@ async function closeTimer() {
   if (busy || !T.active) return;
   busy = true;
   audio.disarm(0.25);
+  audio.stopKeepAlive();
   clearTimeout(ringStopT);
   T.active = false;
   T.ringing = false;

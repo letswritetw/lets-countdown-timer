@@ -93,11 +93,12 @@ function fadeOutBus(bus, fade = 0.25) {
 
 /* A single enveloped oscillator ------------------------------------------ */
 function tone(dest, t, { f, type = 'sine', a = 0.004, d = 1, g = 0.3, detune = 0 }) {
-  const o = ctx.createOscillator();
+  const c = dest.context;
+  const o = c.createOscillator();
   o.type = type;
   o.frequency.value = f;
   o.detune.value = detune;
-  const v = ctx.createGain();
+  const v = c.createGain();
   v.gain.value = 0;
   v.gain.setValueAtTime(0.0001, t);
   v.gain.exponentialRampToValueAtTime(g, t + a);
@@ -156,16 +157,17 @@ const VOICES = {
   },
 
   digital(bus, t) {
-    const lp = ctx.createBiquadFilter();
+    const c = bus.context;
+    const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 5200;
     lp.connect(bus);
     for (let k = 0; k < 4; k++) {
       const tt = t + k * 0.125;
-      const o = ctx.createOscillator();
+      const o = c.createOscillator();
       o.type = 'square';
       o.frequency.value = 2093;
-      const v = ctx.createGain();
+      const v = c.createGain();
       v.gain.value = 0;
       v.gain.setValueAtTime(0, tt);
       v.gain.linearRampToValueAtTime(0.22, tt + 0.004);
@@ -236,6 +238,7 @@ export function arm(id, delay, { ticks = false } = {}) {
 }
 
 export function disarm(fade = 0.3) {
+  stopFallback();
   if (!armed) return;
   fadeOutBus(armed.bus, fade);
   armed = null;
@@ -265,4 +268,149 @@ export function preview(id) {
 export function stopPreview() {
   if (previewBus) fadeOutBus(previewBus, 0.15);
   previewBus = null;
+}
+
+/* ==========================================================================
+   Reliability
+   Some browsers (notably Safari) suspend an AudioContext that has been
+   silent for a while, and refuse to resume it without a fresh tap. Two
+   safety nets:
+   1. While a countdown runs, an inaudible signal (-100 dB) keeps the
+      context active.
+   2. The alarm is also rendered to a WAV and played through an <audio>
+      element (unlocked by the Start tap) if Web Audio is not running when
+      time is up.
+   ========================================================================== */
+
+let keepAlive = null;
+export function startKeepAlive() {
+  const c = getCtx();
+  if (!c || keepAlive) return;
+  const len = c.sampleRate;
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 1e-5;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.connect(c.destination);
+  src.start();
+  keepAlive = src;
+}
+export function stopKeepAlive() {
+  if (!keepAlive) return;
+  try { keepAlive.stop(); keepAlive.disconnect(); } catch (_) {}
+  keepAlive = null;
+}
+
+export function isRunning() {
+  return !!ctx && ctx.state === 'running';
+}
+
+/** Try to resume the context; resolves true if it is running. */
+export function resume(timeout = 400) {
+  const c = getCtx();
+  if (!c) return Promise.resolve(false);
+  if (c.state === 'running') return Promise.resolve(true);
+  return Promise.race([
+    c.resume().then(() => c.state === 'running', () => false),
+    new Promise((r) => setTimeout(() => r(c.state === 'running'), timeout)),
+  ]);
+}
+
+/* -- <audio> element fallback ---------------------------------------- */
+let mediaEl = null;
+let fallbackOn = false;
+const wavCache = new Map();
+
+function encodeWav(samples, rate) {
+  const n = samples.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const x = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
+const SILENT_URL = (() => {
+  try { return encodeWav(new Float32Array(2205), 22050); } catch (_) { return ''; }
+})();
+
+async function renderWav(id) {
+  if (id === 'none' || !VOICES[id]) return null;
+  if (wavCache.has(id)) return wavCache.get(id);
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) return null;
+  const rate = 44100;
+  const oc = new OAC(1, rate * 8, rate);
+  const bus = oc.createGain();
+  bus.connect(oc.destination);
+  if (id !== 'digital') {
+    const conv = oc.createConvolver();
+    conv.buffer = makeImpulse(oc, 3.2, 2.8);
+    const wet = oc.createGain();
+    wet.gain.value = 0.34;
+    bus.connect(conv);
+    conv.connect(wet);
+    wet.connect(oc.destination);
+  }
+  let len = VOICES[id](bus, 0.02);
+  if (id === 'digital') len += VOICES.digital(bus, 0.02 + len);
+  const out = await oc.startRendering();
+  const n = Math.min(out.length, Math.ceil((len + 0.02) * rate));
+  const data = out.getChannelData(0).slice(0, n);
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
+  if (peak > 0) for (let i = 0; i < n; i++) data[i] *= 0.85 / peak;
+  const url = encodeWav(data, rate);
+  wavCache.set(id, url);
+  return url;
+}
+
+/** Call from the Start tap: unlocks the <audio> element and pre-renders the alarm. */
+export function primeFallback(id) {
+  try {
+    if (!mediaEl) {
+      mediaEl = new Audio();
+      mediaEl.preload = 'auto';
+      mediaEl.setAttribute('playsinline', '');
+    }
+    mediaEl.loop = false;
+    mediaEl.src = SILENT_URL;
+    const p = mediaEl.play();
+    if (p && p.then) p.then(() => mediaEl.pause(), () => {});
+  } catch (_) { /* ignore */ }
+  renderWav(id).catch(() => {});
+}
+
+export async function ringFallback(id) {
+  if (!mediaEl || id === 'none') return false;
+  try {
+    const url = await renderWav(id);
+    if (!url) return false;
+    mediaEl.src = url;
+    mediaEl.loop = true;
+    mediaEl.volume = Math.max(0.05, volume);
+    fallbackOn = true;
+    await mediaEl.play();
+    return true;
+  } catch (_) { fallbackOn = false; return false; }
+}
+
+export function stopFallback() {
+  if (!mediaEl || !fallbackOn) return;
+  fallbackOn = false;
+  try { mediaEl.pause(); mediaEl.loop = false; } catch (_) {}
+}
+
+/** Current audio-clock time (seconds), used to detect a frozen context. */
+export function clock() {
+  return ctx ? ctx.currentTime : 0;
 }
