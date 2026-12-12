@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=20';
-import { SOUNDS } from './audio.js?v=20';
-import { Digits } from './digits.js?v=20';
-import { createDawn, SUN_START } from './dawn.js?v=20';
+import * as audio from './audio.js?v=21';
+import { SOUNDS } from './audio.js?v=21';
+import { Digits } from './digits.js?v=21';
+import { createDawn, SUN_START } from './dawn.js?v=21';
 
 /* ==========================================================================
    Helpers
@@ -268,7 +268,6 @@ function renderSounds() {
         <span class="sound__dot" aria-hidden="true"></span>
         <span class="sound__text">
           <span class="sound__name">${snd.name}<span class="sound__en mono">${snd.en}</span></span>
-          <span class="sound__desc">${snd.desc}</span>
         </span>
         <span class="sound__eq" aria-hidden="true">${snd.id === 'none'
           ? '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'

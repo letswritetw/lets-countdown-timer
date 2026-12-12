@@ -8,12 +8,12 @@
    ========================================================================== */
 
 export const SOUNDS = [
-  { id: 'bowl',    name: '頌缽', en: 'Singing Bowl', desc: '溫潤綿長的共鳴，適合冥想與休息' },
-  { id: 'bell',    name: '晨鐘', en: 'Morning Bell', desc: '清亮的兩響鐘聲，從容提醒' },
-  { id: 'crystal', name: '晶瑩', en: 'Crystal',      desc: '上行琶音，輕快而明亮' },
-  { id: 'marimba', name: '木琴', en: 'Marimba',      desc: '圓潤的木質音色，溫和不刺耳' },
-  { id: 'digital', name: '電子', en: 'Digital',      desc: '經典嗶嗶聲，絕對不會錯過' },
-  { id: 'none',    name: '靜音', en: 'Silent',       desc: '不出聲，只用畫面提醒' },
+  { id: 'bowl',    name: '頌缽', en: 'Singing Bowl' },
+  { id: 'bell',    name: '晨鐘', en: 'Morning Bell' },
+  { id: 'crystal', name: '晶瑩', en: 'Crystal' },
+  { id: 'marimba', name: '木琴', en: 'Marimba' },
+  { id: 'digital', name: '電子', en: 'Digital' },
+  { id: 'none',    name: '靜音', en: 'Silent' },
 ];
 
 const RING_SECONDS = 60;          // how long the alarm keeps ringing
