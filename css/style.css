@@ -819,7 +819,7 @@ kbd {
   padding-left: .2em; /* 抵銷最後一字的字距，讓文字視覺置中 */
   font-family: var(--f-brush);
   font-weight: 400;
-  font-size: clamp(40px, min(18vw, 22vh), 240px);
+  font-size: clamp(50px, min(27.5vh, calc((100vw - 2 * var(--pad)) / 4.8)), 300px);
   line-height: 1.1;
   letter-spacing: .2em;
   color: var(--fg);
@@ -830,13 +830,13 @@ kbd {
 .timer.is-done .motto { opacity: 0; filter: blur(12px); }
 
 .digits--timer {
-  font-size: min(calc(94vw / 5.72), 29vh);
+  font-size: min(calc(94vw / 7.63), 21.75vh);
   font-weight: 500;
   color: var(--fg);
   transition: opacity .7s var(--ease-out), transform 1s var(--ease-out), filter .7s, color .6s;
   margin-top: -.02em;
 }
-.digits--timer[data-len="7"] { font-size: min(calc(94vw / 7.68), 24vh); }
+.digits--timer[data-len="7"] { font-size: min(calc(94vw / 10.24), 18vh); }
 .digits--timer .dg__c.is-in,
 .digits--timer .dg__c.is-out { animation-duration: .7s; }
 
@@ -1277,6 +1277,8 @@ kbd {
   @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
 
   .timer__total { display: none; }
+  /* 窄螢幕：拿掉字距，四個字才放得下 */
+  .motto { padding-left: 0; letter-spacing: 0; font-size: min(27.5vh, calc((100vw - 2 * var(--pad)) / 4)); }
   .ctl { height: 46px; padding: 0 14px 0 12px; font-size: 13px; }
   .ctl--ghost .ctl__label { display: none; }
   #btnPlus .ctl__label, #btnRestart .ctl__label, .ctl__long { display: none; }
@@ -1290,7 +1292,7 @@ kbd {
 
 @media (max-height: 500px) and (orientation: landscape) {
   .timer { padding-top: calc(var(--safe-t) + 12px); padding-bottom: calc(var(--safe-b) + 10px); }
-  .digits--timer { font-size: min(calc(90vw / 5.72), 25vh); }
+  .digits--timer { font-size: min(calc(90vw / 7.63), 18.75vh); }
   .ruler { margin-bottom: 8px; }
   .ruler__labels { display: none; }
   .ctl { height: 40px; }
