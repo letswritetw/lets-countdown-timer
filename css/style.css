@@ -806,14 +806,36 @@ kbd {
   min-height: 0;
 }
 
+.timer__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 1.4vh, 16px);
+  min-width: 0;
+}
+.motto { /* 計時時寫在數字上方的提醒 */
+  margin: 0;
+  padding-left: .6em; /* 抵銷最後一字的字距，讓文字視覺置中 */
+  font-family: var(--f-serif);
+  font-weight: 600;
+  font-size: clamp(18px, min(4.2vw, 6.4vh), 64px);
+  line-height: 1.2;
+  letter-spacing: .6em;
+  color: var(--fg-2);
+  text-shadow: 0 0 .6em rgba(5, 7, 12, .6);
+  white-space: nowrap;
+  transition: opacity .7s var(--ease-out), filter .7s;
+}
+.timer.is-done .motto { opacity: 0; filter: blur(12px); }
+
 .digits--timer {
-  font-size: min(calc(94vw / 2.86), 66vh);
+  font-size: min(calc(94vw / 2.86), 58vh);
   font-weight: 500;
   color: var(--fg);
   transition: opacity .7s var(--ease-out), transform 1s var(--ease-out), filter .7s, color .6s;
   margin-top: -.02em;
 }
-.digits--timer[data-len="7"] { font-size: min(calc(94vw / 3.84), 52vh); }
+.digits--timer[data-len="7"] { font-size: min(calc(94vw / 3.84), 48vh); }
 .digits--timer .dg__c.is-in,
 .digits--timer .dg__c.is-out { animation-duration: .7s; }
 
@@ -976,6 +998,7 @@ kbd {
 .timer.is-idle .ruler { opacity: .7; }
 
 /* entering */
+.timer.is-entering .motto,
 .timer.is-entering .digits--timer { animation: enter-digits 1.2s var(--ease-out) both; }
 .timer.is-entering .timer__top,
 .timer.is-entering .controls,
@@ -1266,7 +1289,7 @@ kbd {
 
 @media (max-height: 500px) and (orientation: landscape) {
   .timer { padding-top: calc(var(--safe-t) + 12px); padding-bottom: calc(var(--safe-b) + 10px); }
-  .digits--timer { font-size: min(calc(90vw / 2.86), 58vh); }
+  .digits--timer { font-size: min(calc(90vw / 2.86), 50vh); }
   .ruler { margin-bottom: 8px; }
   .ruler__labels { display: none; }
   .ctl { height: 40px; }
