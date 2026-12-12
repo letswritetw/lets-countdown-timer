@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=17';
-import { SOUNDS } from './audio.js?v=17';
-import { Digits } from './digits.js?v=17';
-import { createDawn, SUN_START } from './dawn.js?v=17';
+import * as audio from './audio.js?v=18';
+import { SOUNDS } from './audio.js?v=18';
+import { Digits } from './digits.js?v=18';
+import { createDawn, SUN_START } from './dawn.js?v=18';
 
 /* ==========================================================================
    Helpers
@@ -21,7 +21,10 @@ const LS = {
   sound: 'lct:sound',
   ticks: 'lct:ticks',
   volume: 'lct:volume',
+  motto: 'lct:motto',
 };
+const DEFAULT_MOTTO = '止語養氣';
+const MAX_MOTTO = 12;
 
 const store = {
   get(k, d) {
@@ -79,6 +82,10 @@ const state = {
   sound: store.get(LS.sound, 'bowl'),
   ticks: store.get(LS.ticks, true) !== false,
   volume: Math.max(0, Math.min(100, Number(store.get(LS.volume, 80)) || 0)),
+  motto: (() => {
+    const v = store.get(LS.motto, DEFAULT_MOTTO);
+    return typeof v === 'string' ? [...v].slice(0, MAX_MOTTO).join('') : DEFAULT_MOTTO;
+  })(),
 };
 if (!validSec(state.selected) || (!PRESETS.includes(state.selected) && !state.customs.includes(state.selected))) {
   state.selected = 600;
@@ -91,6 +98,7 @@ const persist = () => {
   store.set(LS.sound, state.sound);
   store.set(LS.ticks, state.ticks);
   store.set(LS.volume, state.volume);
+  store.set(LS.motto, state.motto);
 };
 
 /* ==========================================================================
@@ -106,6 +114,9 @@ const el = {
   tickToggle: $('#tickToggle'),
   volume: $('#volume'),
   volumeOut: $('#volumeOut'),
+  mottoInput: $('#mottoInput'),
+  mottoReset: $('#mottoReset'),
+  motto: $('#motto'),
   startBtn: $('#startBtn'),
   startTime: $('#startTime'),
   startNote: $('#startNote'),
@@ -360,6 +371,32 @@ el.volume.addEventListener('input', () => {
   volPreviewT = setTimeout(() => {
     if (state.sound !== 'none') { audio.unlock(); audio.preview(state.sound); }
   }, 260);
+});
+
+/* -- motto: the words above the running digits (empty = hidden) ---------- */
+function paintMotto() {
+  const text = state.motto.trim();
+  el.motto.textContent = text;
+  el.motto.hidden = !text;
+  el.motto.style.setProperty('--motto-len', String(Math.max(4, [...text].length)));
+  el.mottoReset.hidden = state.motto === DEFAULT_MOTTO;
+}
+el.mottoInput.value = state.motto;
+paintMotto();
+el.mottoInput.addEventListener('input', () => {
+  state.motto = [...el.mottoInput.value].slice(0, MAX_MOTTO).join('');
+  paintMotto();
+  persist();
+});
+el.mottoInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); el.mottoInput.blur(); }
+});
+el.mottoReset.addEventListener('click', () => {
+  state.motto = DEFAULT_MOTTO;
+  el.mottoInput.value = DEFAULT_MOTTO;
+  paintMotto();
+  persist();
+  el.mottoInput.focus();
 });
 
 /* ==========================================================================

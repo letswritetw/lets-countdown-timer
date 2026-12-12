@@ -1,18 +1,18 @@
 /* Asset version: bump with ./bump-version.sh after every change.
    Offline support: network first (so updates land immediately),
    falling back to the cached copy when there is no connection. */
-const CACHE = 'lct-v17';
+const CACHE = 'lct-v18';
 const SHELL = [
   './',
   './index.html',
-  './css/style.css?v=17',
-  './js/main.js?v=17',
-  './js/audio.js?v=17',
-  './js/digits.js?v=17',
-  './js/dawn.js?v=17',
-  './manifest.webmanifest?v=17',
-  './icons/icon.svg?v=17',
-  './icons/icon-192.png?v=17',
+  './css/style.css?v=18',
+  './js/main.js?v=18',
+  './js/audio.js?v=18',
+  './js/digits.js?v=18',
+  './js/dawn.js?v=18',
+  './manifest.webmanifest?v=18',
+  './icons/icon.svg?v=18',
+  './icons/icon-192.png?v=18',
 ];
 
 self.addEventListener('install', (e) => {
