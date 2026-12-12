@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=22';
-import { SOUNDS } from './audio.js?v=22';
-import { Digits } from './digits.js?v=22';
-import { createDawn, SUN_START } from './dawn.js?v=22';
+import * as audio from './audio.js?v=23';
+import { SOUNDS } from './audio.js?v=23';
+import { Digits } from './digits.js?v=23';
+import { createDawn, SUN_START } from './dawn.js?v=23';
 
 /* ==========================================================================
    Helpers
@@ -24,7 +24,8 @@ const LS = {
   motto: 'lct:motto',
   doneText: 'lct:doneText',
 };
-const DEFAULT_MOTTO = '止語養氣';
+const DEFAULT_MOTTO = '止語養心';
+const OLD_DEFAULT_MOTTOS = ['止語養氣']; // saved by earlier versions as the default
 const DEFAULT_DONE = '上課了';
 const MAX_WORDS = 12;
 const clipWords = (v) => [...v].slice(0, MAX_WORDS).join('');
@@ -87,6 +88,7 @@ const state = {
   volume: Math.max(0, Math.min(100, Number(store.get(LS.volume, 80)) || 0)),
   motto: (() => {
     const v = store.get(LS.motto, DEFAULT_MOTTO);
+    if (OLD_DEFAULT_MOTTOS.includes(v)) return DEFAULT_MOTTO;
     return typeof v === 'string' ? clipWords(v) : DEFAULT_MOTTO;
   })(),
   doneText: (() => {
