@@ -659,7 +659,7 @@ function finish() {
   el.timer.classList.add('is-done');
   el.timer.classList.toggle('is-ringing', T.ringing);
   setStatus('時間到');
-  dawn.set(1, { alt: 0.2, horizon: horizonY() });
+  dawn.set(1, { alt: 1.04, horizon: horizonY() });
   dawn.setPulse(T.ringing ? 0.9 : 0.3);
   document.title = '⏰ 時間到 — Let’s Countdown';
   announce('時間到！');

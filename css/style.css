@@ -1010,6 +1010,7 @@ kbd {
 }
 @keyframes fade-out { to { opacity: 0; } }
 .timer.show-rotate .rotate-hint { display: block; }
+.timer.is-done .rotate-hint { display: none !important; }
 
 /* --------------------------------------------------------------------------
    Wipe transition

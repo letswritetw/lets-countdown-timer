@@ -78,7 +78,7 @@ void main() {
   sky += vec3(0.45, 0.55, 0.85) * exp(-md * 9.0) * 0.12 * uMoon;
 
   // sun
-  float R = 0.09;
+  float R = 0.09 * clamp(asp * 1.6, 0.6, 1.0);
   vec2 sp = vec2(0.0, uSun);
   float d = length(p - sp);
   float sdisc = smoothstep(R, R - 0.005, d);
@@ -224,7 +224,7 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     const W = canvas.width, H = canvas.height;
     const asp = W / H;
     // moon sits up and to the left (closer to centre on narrow screens), drifting upward as it fades
-    const mx = -Math.min(0.42 * asp, 0.62);
+    const mx = -Math.min(0.42 * asp, 0.62, 0.5 * asp - 0.1);
     const my = 0.8 + (1 - cur.moon) * 0.06;
     gl.uniform2f(U.uRes, W, H);
     gl.uniform1f(U.uTime, clock);
