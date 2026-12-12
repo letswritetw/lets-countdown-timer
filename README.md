@@ -53,6 +53,7 @@ js/audio.js     Web Audio 合成音效與鬧鈴排程
 js/digits.js    數字滾動元件
 js/dawn.js      背景：月落日出
 sw.js           離線快取（network-first）
+bump-version.sh 更新版本號
 ```
 
 本機預覽：
@@ -62,6 +63,16 @@ python3 -m http.server 8000
 ```
 
 然後打開 http://localhost:8000 。
+
+### 版本號
+
+所有 CSS、JS、圖示與 manifest 的網址都帶有 `?v=版本號`，Service Worker 的快取名稱（`lct-v版本號`）也跟著同一個號碼。每次修改後執行：
+
+```bash
+./bump-version.sh
+```
+
+版本號會加 1，瀏覽器和已安裝的 App 就會抓新檔案，而不是用舊的快取。
 
 ## 隱私
 

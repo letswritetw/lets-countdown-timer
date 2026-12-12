@@ -67,18 +67,20 @@ void main() {
   float tw = 0.55 + 0.45 * sin(t * 1.7 + hash(floor(sg) + 7.0) * 40.0);
   sky += vec3(0.85, 0.9, 1.0) * st * tw * uStars * smoothstep(0.15, 0.6, hs) * 0.7;
 
+  // sun and moon share one radius
+  float R = 0.09 * clamp(asp * 1.6, 0.6, 1.0);
+
   // moon (crescent with a soft halo)
   float md = length(p - uMoonPos);
-  float mr = 0.055;
-  float disc = smoothstep(mr, mr - 0.004, md);
-  float cut = smoothstep(mr * 0.92, mr * 0.92 - 0.004, length(p - uMoonPos - vec2(0.026, 0.018)));
+  float mr = R;
+  float disc = smoothstep(mr, mr - 0.005, md);
+  float cut = smoothstep(mr * 0.92, mr * 0.92 - 0.005, length(p - uMoonPos - vec2(0.47, 0.33) * mr));
   float crescent = disc * (1.0 - cut);
   vec3 moonCol = vec3(0.88, 0.91, 1.0);
   sky += moonCol * crescent * 0.85 * uMoon;
-  sky += vec3(0.45, 0.55, 0.85) * exp(-md * 9.0) * 0.12 * uMoon;
+  sky += vec3(0.45, 0.55, 0.85) * exp(-md * 0.5 / mr) * 0.12 * uMoon;
 
   // sun
-  float R = 0.09 * clamp(asp * 1.6, 0.6, 1.0);
   vec2 sp = uSun;
   float d = length(p - sp);
   float sdisc = smoothstep(R, R - 0.005, d);
@@ -233,8 +235,9 @@ export function createDawn(canvas, { reducedMotion = false } = {}) {
     const rx = Math.min(0.62, 0.5 * asp - 0.07);
     const sa = Math.PI - (Math.PI / 2) * Math.min(1, cur.alt);
     const ma = Math.PI / 2 - (Math.PI / 2 + 0.12) * cur.p;
-    const sx = rx * cur.arc * Math.cos(sa), sy = hy + (0.885 - hy) * Math.sin(sa);
-    const mx = rx * Math.cos(ma), my = hy + (0.8 - hy) * Math.sin(ma);
+    const ry = 0.885 - hy;
+    const sx = rx * cur.arc * Math.cos(sa), sy = hy + ry * Math.sin(sa);
+    const mx = rx * Math.cos(ma), my = hy + ry * Math.sin(ma);
     gl.uniform2f(U.uRes, W, H);
     gl.uniform1f(U.uTime, clock);
     gl.uniform1f(U.uHY, cur.hy);
