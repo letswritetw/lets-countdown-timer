@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=19';
-import { SOUNDS } from './audio.js?v=19';
-import { Digits } from './digits.js?v=19';
-import { createDawn, SUN_START } from './dawn.js?v=19';
+import * as audio from './audio.js?v=20';
+import { SOUNDS } from './audio.js?v=20';
+import { Digits } from './digits.js?v=20';
+import { createDawn, SUN_START } from './dawn.js?v=20';
 
 /* ==========================================================================
    Helpers
@@ -22,9 +22,12 @@ const LS = {
   ticks: 'lct:ticks',
   volume: 'lct:volume',
   motto: 'lct:motto',
+  doneText: 'lct:doneText',
 };
 const DEFAULT_MOTTO = '止語養氣';
-const MAX_MOTTO = 12;
+const DEFAULT_DONE = '上課了';
+const MAX_WORDS = 12;
+const clipWords = (v) => [...v].slice(0, MAX_WORDS).join('');
 
 const store = {
   get(k, d) {
@@ -84,7 +87,11 @@ const state = {
   volume: Math.max(0, Math.min(100, Number(store.get(LS.volume, 80)) || 0)),
   motto: (() => {
     const v = store.get(LS.motto, DEFAULT_MOTTO);
-    return typeof v === 'string' ? [...v].slice(0, MAX_MOTTO).join('') : DEFAULT_MOTTO;
+    return typeof v === 'string' ? clipWords(v) : DEFAULT_MOTTO;
+  })(),
+  doneText: (() => {
+    const v = store.get(LS.doneText, DEFAULT_DONE);
+    return typeof v === 'string' ? clipWords(v) : DEFAULT_DONE;
   })(),
 };
 if (!validSec(state.selected) || (!PRESETS.includes(state.selected) && !state.customs.includes(state.selected))) {
@@ -99,6 +106,7 @@ const persist = () => {
   store.set(LS.ticks, state.ticks);
   store.set(LS.volume, state.volume);
   store.set(LS.motto, state.motto);
+  store.set(LS.doneText, state.doneText);
 };
 
 /* ==========================================================================
@@ -117,6 +125,9 @@ const el = {
   mottoInput: $('#mottoInput'),
   mottoReset: $('#mottoReset'),
   motto: $('#motto'),
+  doneInput: $('#doneInput'),
+  doneReset: $('#doneReset'),
+  doneTitle: $('#doneTitle'),
   startBtn: $('#startBtn'),
   startTime: $('#startTime'),
   startNote: $('#startNote'),
@@ -384,7 +395,7 @@ function paintMotto() {
 el.mottoInput.value = state.motto;
 paintMotto();
 el.mottoInput.addEventListener('input', () => {
-  state.motto = [...el.mottoInput.value].slice(0, MAX_MOTTO).join('');
+  state.motto = clipWords(el.mottoInput.value);
   paintMotto();
   persist();
 });
@@ -397,6 +408,37 @@ el.mottoReset.addEventListener('click', () => {
   paintMotto();
   persist();
   el.mottoInput.focus();
+});
+
+/* -- done text: the big words when time is up (empty = default) ---------- */
+const doneWords = () => state.doneText.trim() || DEFAULT_DONE;
+function paintDone() {
+  const chars = [...doneWords()];
+  el.doneTitle.replaceChildren(...chars.map((c, i) => {
+    const span = document.createElement('span');
+    span.textContent = c;
+    span.style.setProperty('--i', String(i));
+    return span;
+  }));
+  el.doneTitle.style.setProperty('--done-len', String(Math.max(3, chars.length)));
+  el.doneReset.hidden = state.doneText === DEFAULT_DONE;
+}
+el.doneInput.value = state.doneText;
+paintDone();
+el.doneInput.addEventListener('input', () => {
+  state.doneText = clipWords(el.doneInput.value);
+  paintDone();
+  persist();
+});
+el.doneInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); el.doneInput.blur(); }
+});
+el.doneReset.addEventListener('click', () => {
+  state.doneText = DEFAULT_DONE;
+  el.doneInput.value = DEFAULT_DONE;
+  paintDone();
+  persist();
+  el.doneInput.focus();
 });
 
 /* ==========================================================================
@@ -720,8 +762,8 @@ function finish() {
   el.timer.classList.toggle('is-ringing', T.ringing);
   setStatus('時間到');
   dawn.set(1, { horizon: horizonY() });
-  document.title = '⏰ 時間到 — Let’s Countdown';
-  announce('時間到！');
+  document.title = `⏰ ${doneWords()} — Let’s Countdown`;
+  announce(`時間到：${doneWords()}`);
   if (navigator.vibrate) { try { navigator.vibrate([400, 160, 400, 160, 800]); } catch (_) {} }
   wake();
   clearTimeout(ringStopT);
