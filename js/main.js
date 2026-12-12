@@ -1,6 +1,5 @@
 import * as audio from './audio.js';
 import { SOUNDS } from './audio.js';
-import { createSky, glowCss } from './sky.js';
 import { Digits } from './digits.js';
 
 /* ==========================================================================
@@ -145,7 +144,6 @@ const el = {
   announcer: $('#announcer'),
 };
 
-const sky = createSky($('#sky'), { reducedMotion });
 const previewDigits = new Digits($('#previewDigits'));
 const timerDigits = new Digits(el.timerDigitsEl);
 
@@ -555,7 +553,6 @@ function startTimer(sec) {
   el.tStart.textContent = hhmm.format(new Date(T.startedAt));
   el.tEnd.textContent = hhmm.format(new Date(T.endAt));
   setStatus('進行中');
-  sky.setPulse(0);
   render(true);
   lockWake();
   wake();
@@ -628,15 +625,12 @@ function finish() {
   el.timer.classList.add('is-done');
   el.timer.classList.toggle('is-ringing', T.ringing);
   setStatus('時間到');
-  sky.set(1, { intensity: 1.2, alt: -0.32, ...timerScene() });
-  sky.flash(1);
-  sky.setPulse(T.ringing ? 0.9 : 0.35);
   document.title = '⏰ 時間到 — Let’s Countdown';
   announce('時間到！');
   if (navigator.vibrate) { try { navigator.vibrate([400, 160, 400, 160, 800]); } catch (_) {} }
   wake();
   clearTimeout(ringStopT);
-  ringStopT = setTimeout(() => { stopRinging(false); sky.setPulse(0); }, 60000);
+  ringStopT = setTimeout(() => stopRinging(false), 60000);
   requestAnimationFrame(() => (T.ringing ? el.btnSilence : el.btnAgain).focus({ preventScroll: true }));
 }
 
@@ -646,8 +640,6 @@ function stopRinging(byUser = true) {
   audio.disarm(byUser ? 0.4 : 1.2);
   clearTimeout(ringStopT);
   el.timer.classList.remove('is-ringing');
-  sky.setPulse(0.0);
-  sky.set(1, { intensity: 1.0, alt: -0.32, ...timerScene() });
   if (byUser) el.btnAgain.focus({ preventScroll: true });
 }
 
@@ -704,8 +696,6 @@ function render(force = false) {
 
   el.ruler.style.setProperty('--p', progress.toFixed(4));
   el.tPct.textContent = `${Math.floor(progress * 100)}%`;
-  el.timer.style.setProperty('--glow', glowCss(progress));
-  sky.set(progress, { intensity: T.paused ? 0.7 : undefined, ...timerScene() });
 
   if (!T.paused && rem <= 0) finish();
 }
@@ -720,39 +710,6 @@ setInterval(() => {
   if (document.hidden) render();
   updateClock();
 }, 500);
-
-/* ==========================================================================
-   Sky placement — the sun sits behind the glass panel on the setup screen,
-   then drifts to centre stage and sets on a horizon placed between the
-   digits and the progress ruler.
-   ========================================================================== */
-let sceneCache = null;
-function setupScene() {
-  const W = innerWidth, H = innerHeight;
-  const hy = 0.2;
-  const r = $('#previewDigits').getBoundingClientRect();
-  let x = 0, alt = 0.9;
-  if (r.width) {
-    x = ((r.left + r.width * 0.485) / W - 0.5) * (W / H);
-    const sunY = 1 - (r.top + r.height * 0.42) / H;
-    alt = Math.max(0.25, Math.min(1.05, (sunY - hy) / (0.86 - hy)));
-  }
-  return { intensity: 0.95, x, alt, horizon: hy };
-}
-function timerScene() {
-  if (sceneCache) return sceneCache;
-  const H = innerHeight;
-  const d = el.timerDigitsEl.getBoundingClientRect();
-  const r = el.ruler.getBoundingClientRect();
-  let hy = 0.24;
-  if (d.height && r.height) {
-    const glyphBottom = d.bottom - d.height * 0.12;
-    const mid = (glyphBottom + r.top) / 2;
-    hy = Math.max(0.12, Math.min(0.42, 1 - mid / H));
-  }
-  sceneCache = { x: 0, horizon: hy };
-  return sceneCache;
-}
 
 /* ==========================================================================
    Screen transitions
@@ -798,13 +755,11 @@ async function openTimer() {
 
   el.app.hidden = true;
   el.timer.hidden = false;
-  sceneCache = null;
   el.timer.classList.add('is-entering');
   cancelAnimationFrame(rafId);
   loop();
   await wipeOut();
   el.timer.classList.remove('is-entering');
-  setTimeout(() => { sceneCache = null; }, 800);
   el.btnPause.focus({ preventScroll: true });
   busy = false;
 }
@@ -819,7 +774,6 @@ async function closeTimer() {
   cancelAnimationFrame(rafId);
   releaseWake();
   exitFullscreen();
-  sky.setPulse(0);
 
   await wipeFrom(innerWidth / 2, innerHeight, '#05070c');
   el.timer.hidden = true;
@@ -828,7 +782,6 @@ async function closeTimer() {
   el.btnPause.setAttribute('aria-pressed', 'false');
   el.app.hidden = false;
   document.title = 'Let’s Countdown — 倒數計時器';
-  sky.set(0, setupScene());
   updateSelection({ animate: false });
   await wipeOut();
   el.startBtn.focus({ preventScroll: true });
@@ -966,12 +919,6 @@ const portraitPhone = window.matchMedia('(max-width: 600px) and (orientation: po
 renderPresets();
 renderSounds();
 updateSelection({ animate: false });
-sky.set(0, setupScene());
-sky.snap();
-window.addEventListener('resize', () => {
-  if (!T.active) sky.set(0, setupScene());
-  sceneCache = null;
-}, { passive: true });
 updateClock();
 document.documentElement.classList.add('is-ready');
 // roll the hero digits in after the intro

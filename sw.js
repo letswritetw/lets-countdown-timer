@@ -1,13 +1,12 @@
 /* Offline support: network first (so updates land immediately),
    falling back to the cached copy when there is no connection. */
-const CACHE = 'lct-v1';
+const CACHE = 'lct-v2';
 const SHELL = [
   './',
   './index.html',
   './css/style.css',
   './js/main.js',
   './js/audio.js',
-  './js/sky.js',
   './js/digits.js',
   './manifest.webmanifest',
   './icons/icon.svg',
