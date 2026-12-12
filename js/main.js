@@ -1,6 +1,7 @@
 import * as audio from './audio.js';
 import { SOUNDS } from './audio.js';
 import { Digits } from './digits.js';
+import { createDawn } from './dawn.js';
 
 /* ==========================================================================
    Helpers
@@ -146,6 +147,20 @@ const el = {
 
 const previewDigits = new Digits($('#previewDigits'));
 const timerDigits = new Digits(el.timerDigitsEl);
+const dawn = createDawn($('#dawn'), { reducedMotion });
+
+/* The horizon sits halfway between the digits and the progress ruler. */
+let horizonCache = null;
+function horizonY() {
+  if (horizonCache != null) return horizonCache;
+  const d = el.timerDigitsEl.getBoundingClientRect();
+  const r = el.ruler.getBoundingClientRect();
+  if (!d.height || !r.height) return 0.24;
+  const mid = (d.bottom - d.height * 0.12 + r.top) / 2;
+  horizonCache = Math.max(0.12, Math.min(0.42, 1 - mid / innerHeight));
+  return horizonCache;
+}
+window.addEventListener('resize', () => { horizonCache = null; }, { passive: true });
 
 /* ==========================================================================
    Setup screen
@@ -553,6 +568,7 @@ function startTimer(sec) {
   el.tStart.textContent = hhmm.format(new Date(T.startedAt));
   el.tEnd.textContent = hhmm.format(new Date(T.endAt));
   setStatus('進行中');
+  dawn.setPulse(0);
   render(true);
   lockWake();
   wake();
@@ -625,12 +641,14 @@ function finish() {
   el.timer.classList.add('is-done');
   el.timer.classList.toggle('is-ringing', T.ringing);
   setStatus('時間到');
+  dawn.set(1, { alt: 0.2, horizon: horizonY() });
+  dawn.setPulse(T.ringing ? 0.9 : 0.3);
   document.title = '⏰ 時間到 — Let’s Countdown';
   announce('時間到！');
   if (navigator.vibrate) { try { navigator.vibrate([400, 160, 400, 160, 800]); } catch (_) {} }
   wake();
   clearTimeout(ringStopT);
-  ringStopT = setTimeout(() => stopRinging(false), 60000);
+  ringStopT = setTimeout(() => { stopRinging(false); dawn.setPulse(0); }, 60000);
   requestAnimationFrame(() => (T.ringing ? el.btnSilence : el.btnAgain).focus({ preventScroll: true }));
 }
 
@@ -640,6 +658,7 @@ function stopRinging(byUser = true) {
   audio.disarm(byUser ? 0.4 : 1.2);
   clearTimeout(ringStopT);
   el.timer.classList.remove('is-ringing');
+  dawn.setPulse(0);
   if (byUser) el.btnAgain.focus({ preventScroll: true });
 }
 
@@ -696,6 +715,7 @@ function render(force = false) {
 
   el.ruler.style.setProperty('--p', progress.toFixed(4));
   el.tPct.textContent = `${Math.floor(progress * 100)}%`;
+  dawn.set(progress, { horizon: horizonY() });
 
   if (!T.paused && rem <= 0) finish();
 }
@@ -755,11 +775,17 @@ async function openTimer() {
 
   el.app.hidden = true;
   el.timer.hidden = false;
+  horizonCache = null;
+  dawn.set(0, { horizon: horizonY() });
+  dawn.snap();
+  dawn.start();
+  document.documentElement.classList.add('is-timing');
   el.timer.classList.add('is-entering');
   cancelAnimationFrame(rafId);
   loop();
   await wipeOut();
   el.timer.classList.remove('is-entering');
+  setTimeout(() => { horizonCache = null; }, 800);
   el.btnPause.focus({ preventScroll: true });
   busy = false;
 }
@@ -777,6 +803,9 @@ async function closeTimer() {
 
   await wipeFrom(innerWidth / 2, innerHeight, '#05070c');
   el.timer.hidden = true;
+  document.documentElement.classList.remove('is-timing');
+  dawn.setPulse(0);
+  dawn.stop();
   el.timer.classList.remove('is-done', 'is-ringing', 'is-paused', 'is-final', 'is-idle');
   el.pauseLabel.textContent = '暫停';
   el.btnPause.setAttribute('aria-pressed', 'false');
