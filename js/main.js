@@ -748,7 +748,6 @@ function render(force = false) {
     T.shownSec = sec;
     const str = fmtClock(sec);
     timerDigits.set(str, { dir: prev === -1 || sec < prev ? -1 : 1 });
-    if (!T.paused) el.timerDigitsEl.dataset.phase = sec % 2 ? 'a' : 'b';
     el.timerDigitsEl.setAttribute('aria-label', `剩下 ${fmtHuman(Math.max(sec, 0)) || '0 秒'}`);
     document.title = `${T.paused ? '⏸ ' : ''}${str} — Let’s Countdown`;
 

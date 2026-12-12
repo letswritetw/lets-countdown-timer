@@ -304,12 +304,6 @@ svg { display: block; }
 }
 .dg--sep::before { top: 33%; }
 .dg--sep::after { top: 63%; }
-.digits--timer[data-phase="a"] .dg--sep::before,
-.digits--timer[data-phase="a"] .dg--sep::after { animation: sep-a 1s ease-out; }
-.digits--timer[data-phase="b"] .dg--sep::before,
-.digits--timer[data-phase="b"] .dg--sep::after { animation: sep-b 1s ease-out; }
-@keyframes sep-a { 0% { opacity: .25; transform: scale(.7); } 30% { opacity: 1; transform: none; } }
-@keyframes sep-b { 0% { opacity: .25; transform: scale(.7); } 30% { opacity: 1; transform: none; } }
 .dg__c {
   position: absolute;
   inset: 0;
