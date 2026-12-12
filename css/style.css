@@ -18,6 +18,7 @@
   --f-num: 'Bricolage Grotesque', 'Noto Sans TC', system-ui, sans-serif;
   --f-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --f-serif: 'Noto Serif TC', 'Songti TC', serif;
+  --f-brush: 'Yuji Syuku', 'Kaiti TC', 'DFKai-SB', 'BiauKai', var(--f-serif);
   --f-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --ease-out: cubic-bezier(.16, 1, .3, 1);
@@ -810,18 +811,18 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(4px, 1.4vh, 16px);
+  gap: clamp(8px, 3vh, 36px);
   min-width: 0;
 }
 .motto { /* 計時時寫在數字上方的提醒 */
   margin: 0;
-  padding-left: .6em; /* 抵銷最後一字的字距，讓文字視覺置中 */
-  font-family: var(--f-serif);
-  font-weight: 600;
-  font-size: clamp(18px, min(4.2vw, 6.4vh), 64px);
-  line-height: 1.2;
-  letter-spacing: .6em;
-  color: var(--fg-2);
+  padding-left: .2em; /* 抵銷最後一字的字距，讓文字視覺置中 */
+  font-family: var(--f-brush);
+  font-weight: 400;
+  font-size: clamp(40px, min(18vw, 22vh), 240px);
+  line-height: 1.1;
+  letter-spacing: .2em;
+  color: var(--fg);
   text-shadow: 0 0 .6em rgba(5, 7, 12, .6);
   white-space: nowrap;
   transition: opacity .7s var(--ease-out), filter .7s;
@@ -829,13 +830,13 @@ kbd {
 .timer.is-done .motto { opacity: 0; filter: blur(12px); }
 
 .digits--timer {
-  font-size: min(calc(94vw / 2.86), 58vh);
+  font-size: min(calc(94vw / 5.72), 29vh);
   font-weight: 500;
   color: var(--fg);
   transition: opacity .7s var(--ease-out), transform 1s var(--ease-out), filter .7s, color .6s;
   margin-top: -.02em;
 }
-.digits--timer[data-len="7"] { font-size: min(calc(94vw / 3.84), 48vh); }
+.digits--timer[data-len="7"] { font-size: min(calc(94vw / 7.68), 24vh); }
 .digits--timer .dg__c.is-in,
 .digits--timer .dg__c.is-out { animation-duration: .7s; }
 
@@ -1289,7 +1290,7 @@ kbd {
 
 @media (max-height: 500px) and (orientation: landscape) {
   .timer { padding-top: calc(var(--safe-t) + 12px); padding-bottom: calc(var(--safe-b) + 10px); }
-  .digits--timer { font-size: min(calc(90vw / 2.86), 50vh); }
+  .digits--timer { font-size: min(calc(90vw / 5.72), 25vh); }
   .ruler { margin-bottom: 8px; }
   .ruler__labels { display: none; }
   .ctl { height: 40px; }
