@@ -119,7 +119,7 @@ const VOICES = {
       tone(bus, t, { f: f * r + 1.3 * r, g: g * 0.55, d: d * 0.9, a: 0.02 }); // beating twin
     }
     tone(bus, t, { f: f * 12.1, g: 0.02, d: 0.25, a: 0.002 }); // mallet contact
-    return 5.6;
+    return 4.6;
   },
 
   bell(bus, t) {
