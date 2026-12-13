@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=23';
-import { SOUNDS } from './audio.js?v=23';
-import { Digits } from './digits.js?v=23';
-import { createDawn, SUN_START } from './dawn.js?v=23';
+import * as audio from './audio.js?v=24';
+import { SOUNDS } from './audio.js?v=24';
+import { Digits } from './digits.js?v=24';
+import { createDawn, SUN_START } from './dawn.js?v=24';
 
 /* ==========================================================================
    Helpers
@@ -15,8 +15,11 @@ const finePointer = window.matchMedia('(pointer: fine)').matches;
 const PRESETS = [300, 600, 900, 1200];
 const MAX_CUSTOM = 8;
 const MAX_SECONDS = 24 * 3600 - 1;
+const MAX_TARGETS = 4;
+const DAY_MIN = 24 * 60;
 const LS = {
   customs: 'lct:customs',
+  targets: 'lct:targets',
   selected: 'lct:selected',
   sound: 'lct:sound',
   ticks: 'lct:ticks',
@@ -43,6 +46,29 @@ const store = {
 };
 
 const validSec = (s) => Number.isInteger(s) && s > 0 && s <= MAX_SECONDS;
+
+/* "Count down until hh:mm" options are stored as minutes of the day and
+   selected as '@<minutes>'; the duration is worked out from the clock. */
+const validMin = (m) => Number.isInteger(m) && m >= 0 && m < DAY_MIN;
+const isTarget = (sel) => typeof sel === 'string' && /^@\d+$/.test(sel);
+const targetOf = (sel) => Number(sel.slice(1));
+const parseSel = (v) => (String(v).startsWith('@') ? String(v) : Number(v));
+const selId = (sel) => (isTarget(sel) ? `tgt-${targetOf(sel)}` : `dur-${sel}`);
+const fmtHM = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+const minuteNow = (now = Date.now()) => { const d = new Date(now); return d.getHours() * 60 + d.getMinutes(); };
+const wrapMin = (m) => ((m % DAY_MIN) + DAY_MIN) % DAY_MIN;
+
+/** The next moment the wall clock reads hh:mm: later today, or tomorrow. */
+function nextAt(min, now = Date.now()) {
+  const d = new Date(now);
+  d.setHours(Math.floor(min / 60), min % 60, 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+const isTomorrow = (min, now = Date.now()) => new Date(nextAt(min, now)).getDate() !== new Date(now).getDate();
+const secondsUntil = (min, now = Date.now()) =>
+  Math.max(1, Math.min(MAX_SECONDS, Math.ceil((nextAt(min, now) - now) / 1000)));
+const whenLabel = (min, now = Date.now()) => `${isTomorrow(min, now) ? '明天 ' : ''}${fmtHM(min)}`;
 
 function fmtClock(sec) {
   const h = Math.floor(sec / 3600);
@@ -82,6 +108,7 @@ const hhmmss = new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-di
    ========================================================================== */
 const state = {
   customs: (store.get(LS.customs, []) || []).filter(validSec).slice(0, MAX_CUSTOM),
+  targets: (store.get(LS.targets, []) || []).filter(validMin).slice(0, MAX_TARGETS),
   selected: store.get(LS.selected, 600),
   sound: store.get(LS.sound, 'bowl'),
   ticks: store.get(LS.ticks, true) !== false,
@@ -96,13 +123,18 @@ const state = {
     return typeof v === 'string' ? clipWords(v) : DEFAULT_DONE;
   })(),
 };
-if (!validSec(state.selected) || (!PRESETS.includes(state.selected) && !state.customs.includes(state.selected))) {
-  state.selected = 600;
-}
+const validSel = (sel) => (isTarget(sel)
+  ? state.targets.includes(targetOf(sel))
+  : validSec(sel) && (PRESETS.includes(sel) || state.customs.includes(sel)));
+if (!validSel(state.selected)) state.selected = 600;
+/** Seconds the current choice counts down (live for "until hh:mm"). */
+const selectedSeconds = (now = Date.now()) =>
+  (isTarget(state.selected) ? secondsUntil(targetOf(state.selected), now) : state.selected);
 if (!SOUNDS.some((s) => s.id === state.sound)) state.sound = 'bowl';
 
 const persist = () => {
   store.set(LS.customs, state.customs);
+  store.set(LS.targets, state.targets);
   store.set(LS.selected, state.selected);
   store.set(LS.sound, state.sound);
   store.set(LS.ticks, state.ticks);
@@ -121,6 +153,8 @@ const el = {
   sounds: $('#sounds'),
   previewHuman: $('#previewHuman'),
   previewEnd: $('#previewEnd'),
+  previewNoteDur: $('#previewNoteDur'),
+  previewNoteTgt: $('#previewNoteTgt'),
   tickToggle: $('#tickToggle'),
   volume: $('#volume'),
   volumeOut: $('#volumeOut'),
@@ -161,6 +195,13 @@ const el = {
   inM: $('#inM'),
   inS: $('#inS'),
   err: $('#customErr'),
+
+  until: $('#untilDialog'),
+  untilForm: $('#untilForm'),
+  inTH: $('#inTH'),
+  inTM: $('#inTM'),
+  untilSum: $('#untilSum'),
+  untilErr: $('#untilErr'),
 
   toast: $('#toast'),
   toastMsg: $('#toastMsg'),
@@ -219,26 +260,36 @@ function playSetupDawn({ from = 0, duration = 6000 } = {}) {
    ========================================================================== */
 function renderPresets() {
   const items = [
-    ...PRESETS.map((s) => ({ s, custom: false })),
-    ...state.customs.map((s) => ({ s, custom: true })),
+    ...PRESETS.map((s) => ({ sel: s, kind: 'preset' })),
+    ...state.customs.map((s) => ({ sel: s, kind: 'custom' })),
+    ...state.targets.map((m) => ({ sel: `@${m}`, kind: 'target' })),
   ];
+  const delIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   el.presets.textContent = '';
-  items.forEach(({ s, custom }, idx) => {
-    const { big, unit } = tileParts(s);
+  items.forEach(({ sel, kind }, idx) => {
+    const target = kind === 'target';
+    const { big, unit } = target ? { big: fmtHM(targetOf(sel)), unit: '為止' } : tileParts(sel);
+    const label = target ? `倒數到 ${fmtHM(targetOf(sel))}` : fmtHuman(sel);
     const wrap = document.createElement('div');
-    wrap.className = `preset${custom ? ' preset--custom' : ''}`;
+    wrap.className = `preset${kind !== 'preset' ? ' preset--custom' : ''}${target ? ' preset--target' : ''}`;
     wrap.style.setProperty('--i', idx);
-    const id = `dur-${s}`;
+    const id = selId(sel);
+    const del = kind === 'custom'
+      ? `<button class="preset__del" type="button" data-del="${sel}" aria-label="刪除自訂時間 ${label}">${delIcon}</button>`
+      : target
+        ? `<button class="preset__del" type="button" data-del-target="${targetOf(sel)}" aria-label="刪除「${label}」">${delIcon}</button>`
+        : '';
     wrap.innerHTML = `
-      <input class="preset__input" type="radio" name="duration" id="${id}" value="${s}" ${s === state.selected ? 'checked' : ''}>
+      <input class="preset__input" type="radio" name="duration" id="${id}" value="${sel}" ${sel === state.selected ? 'checked' : ''}>
       <label class="preset__card" for="${id}">
         ${idx < 9 ? `<span class="preset__key mono" aria-hidden="true">${idx + 1}</span>` : ''}
         <span class="preset__big" data-len="${big.length}">${big}</span>
         <span class="preset__unit">${unit}</span>
-        ${custom ? '<span class="preset__flag mono">自訂</span>' : ''}
-        <span class="sr-only">${fmtHuman(s)}</span>
+        ${kind === 'custom' ? '<span class="preset__flag mono">自訂</span>' : ''}
+        ${target ? '<span class="preset__flag mono">到點</span>' : ''}
+        <span class="sr-only">${label}</span>
       </label>
-      ${custom ? `<button class="preset__del" type="button" data-del="${s}" aria-label="刪除自訂時間 ${fmtHuman(s)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
+      ${del}
     `;
     el.presets.appendChild(wrap);
   });
@@ -255,6 +306,19 @@ function renderPresets() {
     </span>`;
   add.setAttribute('aria-label', '新增自訂時間');
   el.presets.appendChild(add);
+
+  const until = document.createElement('button');
+  until.type = 'button';
+  until.className = 'preset preset--add preset--until';
+  until.id = 'addUntil';
+  until.style.setProperty('--i', items.length + 1);
+  until.innerHTML = `
+    <span class="preset__card">
+      <span class="preset__plus" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4.2l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="preset__unit">到幾點</span>
+    </span>`;
+  until.setAttribute('aria-label', '設定倒數到幾點幾分');
+  el.presets.appendChild(until);
 }
 
 function renderSounds() {
@@ -280,26 +344,42 @@ function renderSounds() {
 }
 
 function updateSelection({ animate = true } = {}) {
-  const sec = state.selected;
+  const sec = selectedSeconds();
+  const target = isTarget(state.selected);
   previewDigits.set(fmtClock(sec), { dir: 1, instant: !animate });
-  el.previewHuman.textContent = fmtHuman(sec);
+  el.previewHuman.textContent = target ? `倒數到 ${whenLabel(targetOf(state.selected))}` : fmtHuman(sec);
+  el.previewNoteDur.hidden = target;
+  el.previewNoteTgt.hidden = !target;
   el.startTime.textContent = fmtClock(sec);
-  el.startBtn.setAttribute('aria-label', `開始倒數 ${fmtHuman(sec)}`);
+  el.startBtn.setAttribute('aria-label', target
+    ? `開始倒數到 ${whenLabel(targetOf(state.selected))}`
+    : `開始倒數 ${fmtHuman(sec)}`);
   updateClock();
 }
 
 function updateClock() {
   const now = new Date();
   el.clock.textContent = hhmmss.format(now);
-  el.previewEnd.textContent = hhmm.format(new Date(now.getTime() + state.selected * 1000));
   el.tClock.textContent = hhmm.format(now);
+  if (isTarget(state.selected)) {
+    // the time left shrinks with the clock: keep the preview and button live
+    const min = targetOf(state.selected);
+    const str = fmtClock(secondsUntil(min, now.getTime()));
+    if (!T.active && previewDigits.value !== null && previewDigits.value !== str) previewDigits.set(str, { dir: -1 });
+    el.startTime.textContent = str;
+    const when = `倒數到 ${whenLabel(min, now.getTime())}`;
+    if (el.previewHuman.textContent !== when) el.previewHuman.textContent = when;
+  } else {
+    el.previewEnd.textContent = hhmm.format(new Date(now.getTime() + state.selected * 1000));
+  }
+  if (el.until.open) paintUntilSum();
 }
 
-function select(sec, { animate = true } = {}) {
-  if (!validSec(sec)) return;
-  const changed = sec !== state.selected;
-  state.selected = sec;
-  const input = $(`#dur-${sec}`);
+function select(sel, { animate = true } = {}) {
+  if (!validSel(sel)) return;
+  const changed = sel !== state.selected;
+  state.selected = sel;
+  const input = document.getElementById(selId(sel));
   if (input) input.checked = true;
   persist();
   if (changed) updateSelection({ animate });
@@ -307,7 +387,7 @@ function select(sec, { animate = true } = {}) {
 
 /* -- presets interactions ------------------------------------------------- */
 el.presets.addEventListener('change', (e) => {
-  if (e.target.name === 'duration') select(Number(e.target.value));
+  if (e.target.name === 'duration') select(parseSel(e.target.value));
 });
 
 el.presets.addEventListener('click', (e) => {
@@ -316,8 +396,36 @@ el.presets.addEventListener('click', (e) => {
     removeCustom(Number(del.dataset.del));
     return;
   }
+  const delT = e.target.closest('[data-del-target]');
+  if (delT) {
+    removeTarget(Number(delT.dataset.delTarget));
+    return;
+  }
   if (e.target.closest('#addCustom')) openCustom();
+  if (e.target.closest('#addUntil')) openUntil();
 });
+
+function removeTarget(min) {
+  const idx = state.targets.indexOf(min);
+  if (idx < 0) return;
+  const wasSelected = state.selected === `@${min}`;
+  state.targets.splice(idx, 1);
+  if (wasSelected) state.selected = 600;
+  persist();
+  renderPresets();
+  if (wasSelected) updateSelection();
+  const addBtn = $('#addUntil');
+  addBtn && addBtn.focus({ preventScroll: true });
+
+  toast(`已刪除「${fmtHM(min)} 為止」`, '復原', () => {
+    if (!state.targets.includes(min)) state.targets.splice(Math.min(idx, state.targets.length), 0, min);
+    state.targets = state.targets.slice(0, MAX_TARGETS);
+    if (wasSelected) state.selected = `@${min}`;
+    persist();
+    renderPresets();
+    updateSelection();
+  });
+}
 
 function removeCustom(sec) {
   const idx = state.customs.indexOf(sec);
@@ -463,7 +571,7 @@ function writeHms(total) {
 
 function openCustom() {
   lastFocus = document.activeElement;
-  const base = PRESETS.includes(state.selected) ? 25 * 60 : state.selected;
+  const base = typeof state.selected === 'number' && !PRESETS.includes(state.selected) ? state.selected : 25 * 60;
   writeHms(base);
   el.err.textContent = '';
   if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
@@ -471,16 +579,17 @@ function openCustom() {
   requestAnimationFrame(() => { el.inM.focus(); el.inM.select(); });
 }
 
-function closeCustom() {
-  el.dialog.classList.add('is-closing');
+function closeSheet(dialog) {
+  dialog.classList.add('is-closing');
   const finish = () => {
-    el.dialog.classList.remove('is-closing');
-    if (el.dialog.open) el.dialog.close();
+    dialog.classList.remove('is-closing');
+    if (dialog.open) dialog.close();
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   };
   if (reducedMotion) finish();
   else setTimeout(finish, 220);
 }
+const closeCustom = () => closeSheet(el.dialog);
 
 el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); closeCustom(); });
 el.dialog.addEventListener('click', (e) => {
@@ -488,7 +597,7 @@ el.dialog.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) closeCustom();
 });
 
-$$('.hms__field').forEach((field) => {
+$$('#hms .hms__field').forEach((field) => {
   const unit = field.dataset.unit;
   const inp = fields[unit];
   const mult = { h: 3600, m: 60, s: 1 }[unit];
@@ -515,7 +624,7 @@ $$('.hms__field').forEach((field) => {
   inp.addEventListener('blur', () => writeHms(readHms())); // normalises 90 min → 1:30:00
 });
 
-$('.quick').addEventListener('click', (e) => {
+$('#customDialog .quick').addEventListener('click', (e) => {
   const b = e.target.closest('[data-add]');
   if (!b) return;
   const add = Number(b.dataset.add);
@@ -559,6 +668,109 @@ function saveCustom(sec) {
   toast(dropped
     ? `已儲存「${fmtHuman(sec)}」，並移除最舊的「${fmtHuman(dropped)}」`
     : `已儲存「${fmtHuman(sec)}」，下次直接選用`);
+}
+
+/* -- "count down until hh:mm" sheet -------------------------------------- */
+function readTM() {
+  const n = (inp, max) => Math.min(max, Math.max(0, parseInt(inp.value.replace(/\D/g, ''), 10) || 0));
+  return n(el.inTH, 23) * 60 + n(el.inTM, 59);
+}
+
+function writeTM(min) {
+  min = wrapMin(min);
+  el.inTH.value = pad(Math.floor(min / 60));
+  el.inTM.value = pad(min % 60);
+  el.untilErr.textContent = '';
+  paintUntilSum();
+}
+
+function paintUntilSum() {
+  const now = Date.now();
+  const min = readTM();
+  el.untilSum.innerHTML =
+    `現在 <b class="mono">${hhmm.format(now)}</b>，倒數到 <b class="mono">${whenLabel(min, now)}</b>` +
+    `<span class="until__dur">共 <b>${fmtHuman(secondsUntil(min, now))}</b></span>`;
+}
+
+function openUntil() {
+  lastFocus = document.activeElement;
+  // start from the chosen time, or ten minutes from now on a 5-minute mark
+  const start = isTarget(state.selected)
+    ? targetOf(state.selected)
+    : Math.ceil((minuteNow() + 10) / 5) * 5;
+  writeTM(start);
+  if (typeof el.until.showModal === 'function') el.until.showModal();
+  else el.until.setAttribute('open', '');
+  requestAnimationFrame(() => { el.inTH.focus(); el.inTH.select(); });
+}
+
+el.until.addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(el.until); });
+el.until.addEventListener('click', (e) => {
+  if (e.target === el.until) closeSheet(el.until); // backdrop
+  if (e.target.closest('[data-close]')) closeSheet(el.until);
+  const step = e.target.closest('[data-step]');
+  if (step) writeTM(readTM() + Number(step.dataset.step));
+  const add = e.target.closest('[data-add]');
+  if (add) {
+    writeTM(add.dataset.add === 'hour'
+      ? (Math.floor(minuteNow() / 60) + 1) * 60
+      : readTM() + Number(add.dataset.add));
+  }
+});
+
+[[el.inTH, 60, 180], [el.inTM, 1, 10]].forEach(([inp, unit, big]) => {
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      writeTM(readTM() + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? big : unit));
+      inp.select();
+    }
+  });
+  inp.addEventListener('wheel', (e) => {
+    if (document.activeElement !== inp) return;
+    e.preventDefault();
+    writeTM(readTM() + (e.deltaY < 0 ? unit : -unit));
+  }, { passive: false });
+  inp.addEventListener('focus', () => requestAnimationFrame(() => inp.select()));
+  inp.addEventListener('input', () => {
+    inp.value = inp.value.replace(/\D/g, '');
+    el.untilErr.textContent = '';
+    paintUntilSum();
+    // two digits typed for the hour: move on to the minutes
+    if (inp === el.inTH && inp.value.length === 2) { el.inTM.focus(); }
+  });
+  inp.addEventListener('blur', () => writeTM(readTM()));
+});
+
+el.untilForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const min = readTM();
+  if (min === minuteNow()) {
+    el.untilErr.textContent = '這就是現在的時間，請選晚一點的時間。';
+    el.inTM.focus();
+    return;
+  }
+  saveTarget(min);
+  closeSheet(el.until);
+});
+
+function saveTarget(min) {
+  state.targets = [min, ...state.targets.filter((m) => m !== min)];
+  let dropped = null;
+  if (state.targets.length > MAX_TARGETS) dropped = state.targets.pop();
+  state.selected = `@${min}`;
+  persist();
+  renderPresets();
+  updateSelection();
+  const card = document.getElementById(selId(state.selected))?.closest('.preset');
+  if (card) {
+    card.classList.add('is-new');
+    setTimeout(() => card.classList.remove('is-new'), 1200);
+  }
+  const left = fmtHuman(Math.round(secondsUntil(min) / 60) * 60 || 60);
+  toast(dropped != null
+    ? `倒數到 ${whenLabel(min)}（約 ${left}），並移除最舊的「${fmtHM(dropped)} 為止」`
+    : `倒數到 ${whenLabel(min)}，約 ${left}；已存成選項`);
 }
 
 /* ==========================================================================
@@ -649,6 +861,8 @@ const T = {
   shownSec: -1,
   lastAnnounce: -1,
   startedAt: 0,
+  target: null,   // minutes of the day, when counting down until hh:mm
+  targetAt: 0,    // epoch ms of that clock time
 };
 let ringStopT = 0;
 
@@ -656,8 +870,10 @@ function armAlarm(ms) {
   audio.arm(state.sound, ms / 1000, { ticks: state.ticks });
 }
 
-function startTimer(sec) {
+function startTimer(sec, { target = null, targetAt = 0 } = {}) {
   clearTimeout(ringStopT);
+  T.target = target;     // minutes of the day when counting down "until hh:mm"
+  T.targetAt = target == null ? 0 : (targetAt || Date.now() + sec * 1000);
   T.base = sec * 1000;
   T.total = T.base;
   T.startedAt = Date.now();
@@ -672,7 +888,7 @@ function startTimer(sec) {
   armAlarm(T.total);
   el.timer.classList.remove('is-done', 'is-ringing', 'is-paused', 'is-final');
   timerDigits.value = null;
-  el.tTotal.textContent = `倒數 ${fmtHuman(sec)}`;
+  el.tTotal.textContent = target == null ? `倒數 ${fmtHuman(sec)}` : `倒數到 ${fmtHM(target)}`;
   el.tStart.textContent = hhmm.format(new Date(T.startedAt));
   el.tEnd.textContent = hhmm.format(new Date(T.endAt));
   setStatus('進行中');
@@ -744,7 +960,13 @@ function skipToEnd() {
 function restart() {
   if (!T.active) return;
   audio.disarm(0.1);
-  startTimer(T.base / 1000);
+  const left = T.targetAt - Date.now();
+  if (T.target != null && left > 1000) {
+    // "until hh:mm": start over towards the same clock time
+    startTimer(Math.ceil(left / 1000), { target: T.target, targetAt: T.targetAt });
+  } else {
+    startTimer(T.base / 1000);
+  }
   el.pauseLabel.textContent = '暫停';
   el.btnPause.setAttribute('aria-pressed', 'false');
   announce('重新開始倒數');
@@ -908,7 +1130,13 @@ async function openTimer() {
   audio.startKeepAlive();
 
   const r = el.startBtn.getBoundingClientRect();
-  startTimer(state.selected);
+  if (isTarget(state.selected)) {
+    const min = targetOf(state.selected);
+    const now = Date.now();
+    startTimer(secondsUntil(min, now), { target: min, targetAt: nextAt(min, now) });
+  } else {
+    startTimer(state.selected);
+  }
   await wipeFrom(r.left + r.width - 36, r.top + r.height / 2, '#05070c');
 
   el.app.hidden = true;
@@ -994,7 +1222,7 @@ document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = tag === 'input' && !['radio', 'checkbox', 'range'].includes(e.target.type);
-  if (el.dialog.open || typing) return;
+  if (el.dialog.open || el.until.open || typing) return;
 
   if (T.active) {
     wake();
@@ -1036,7 +1264,7 @@ document.addEventListener('keydown', (e) => {
     const inp = inputs[Number(e.key) - 1];
     if (inp) {
       e.preventDefault();
-      select(Number(inp.value));
+      select(parseSel(inp.value));
       inp.closest('.preset').classList.remove('is-pressed');
       void inp.offsetWidth;
       inp.closest('.preset').classList.add('is-pressed');
@@ -1099,7 +1327,7 @@ document.documentElement.classList.add('is-ready');
 // roll the hero digits in after the intro
 setTimeout(() => {
   previewDigits.value = null;
-  previewDigits.set(fmtClock(state.selected), { dir: 1 });
+  previewDigits.set(fmtClock(selectedSeconds()), { dir: 1 });
 }, reducedMotion ? 0 : 280);
 
 el.timer.classList.toggle('show-rotate', portraitPhone.matches);
